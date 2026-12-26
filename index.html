@@ -59,11 +59,21 @@ header p{flex-basis:100%}
   #stageWrap{height:62vh;min-height:360px}
   .slider input{width:90px}
 }
+.modes{flex-wrap:wrap}
+.prog{padding:8px;font-size:14px}.prog b{font:700 18px var(--display)}.bar{height:8px;border-radius:4px;background:var(--stage);margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:#3f9d6a}
+.fil{display:flex;flex-wrap:wrap;gap:6px;padding:4px 8px 6px}
+.ck{width:20px;height:20px;flex:none;border:2px solid var(--line);border-radius:5px;display:grid;place-items:center;font-size:13px;color:#fff}.ck.full{background:#3f9d6a;border-color:#3f9d6a}
+.cnt{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.files{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.fbtn{font:600 13px var(--body);padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--stage);color:var(--ink);cursor:pointer}
+.fbtn[aria-pressed="true"]{background:#2f7f53;border-color:#2f7f53;color:#fff}.fbtn[aria-pressed="true"]::before{content:"✓ "}
+@media (max-width:820px){body.traje #stageWrap{height:46vh;min-height:300px}}
+:root[data-theme="dark"] #detail .tag,:root[data-theme="dark"] .ck{filter:brightness(1.5)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #detail .tag{filter:brightness(1.5)}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
-<header><h1>Montaje de la armadura</h1><div class="modes" role="group" aria-label="Parte del traje"><button class="chip" id="mCasco" type="button" aria-pressed="true">Casco</button><button class="chip" id="mBrazo" type="button" aria-pressed="false">Brazo derecho</button></div><p id="intro">Pulsa “Ver cómo funciona”: sube la máscara, se abre la concha, se cierra y la máscara baja con los ojos encendidos. Toca una pieza para ver dónde va.</p></header>
+<header><h1>Montaje de la armadura</h1><div class="modes" role="group" aria-label="Parte del traje"><button class="chip" id="mTraje" type="button" aria-pressed="false">Traje completo</button><button class="chip" id="mCasco" type="button" aria-pressed="true">Casco</button><button class="chip" id="mBrazo" type="button" aria-pressed="false">Brazo derecho</button></div><p id="intro">Pulsa “Ver cómo funciona”: sube la máscara, se abre la concha, se cierra y la máscara baja con los ojos encendidos. Toca una pieza para ver dónde va.</p></header>
 <main>
   <div id="stageWrap">
     <canvas id="stage" aria-label="Armadura en 3D"></canvas>
@@ -77,6 +87,7 @@ header p{flex-basis:100%}
       <button class="chip" id="hideDome" type="button" aria-pressed="false">Ocultar cúpula trasera</button>
       <label class="slider" for="mk">Máscara <input id="mk" type="range" min="0" max="70" value="0"> <span id="mkVal">0°</span></label>
       <label class="slider" for="open">Concha <input id="open" type="range" min="0" max="45" value="0"> <span id="openVal">0°</span></label></span>
+      <span class="hudset" id="hudT" hidden><button class="chip" id="tDel" type="button">Delante</button><button class="chip" id="tDet" type="button">Detrás</button></span>
       <span class="hudset" id="hudB" hidden><button class="chip play" id="playB" type="button">▶ Ver cómo funciona</button><button class="chip" id="bArriba" type="button">Arriba</button><button class="chip" id="bLado" type="button">Lado</button><button class="chip" id="bTres" type="button">3/4</button><button class="chip" id="explodeB" type="button" aria-pressed="false">Despiece</button><button class="chip" id="hideAnte" type="button" aria-pressed="false">Ocultar antebrazo</button><label class="slider" for="cp">Compuerta <input id="cp" type="range" min="0" max="137" value="0"> <span id="cpVal">0°</span></label></span>
     </div>
   </div>
@@ -133,7 +144,7 @@ const ORDER=['cupula','marco','mascara','FR','BM-I','BF-I','BIE-I','MAN-I','SERV
 const canvas=document.getElementById('stage'), wrap=document.getElementById('stageWrap');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 const scene=new THREE.Scene();
-const cam=new THREE.PerspectiveCamera(35,1,1,4000);
+const cam=new THREE.PerspectiveCamera(35,1,1,9000);
 const controls=new OrbitControls(cam,canvas); controls.enableDamping=true; controls.target.set(0,-20,0);
 scene.add(new THREE.HemisphereLight(0xffffff,0x667080,1.6));
 const dl=new THREE.DirectionalLight(0xffffff,1.6); dl.position.set(200,300,400); scene.add(dl);
@@ -162,7 +173,7 @@ new GLTFLoader().parse(buf,'',g=>{
     else if(COUP.has(k)){ const g=new THREE.Group(); helmet.add(g); g.add(holder); coupG[k]=g;}
     else helmet.add(holder);
     base[k]=holder.position.clone(); o.userData.holder=holder; }
-  buildList(); select('BM-I'); setMask(0); glow(true,false); resize(); view('side'); animate();
+  setMask(0); glow(true,false); resize(); mode=''; setMode('traje'); animate();
 },e=>{document.getElementById('detail').innerHTML='<p>No se pudo cargar el modelo 3D. Recarga la página.</p>';});
 let sel=null, exploded=false, hideDome=false; let mode='casco';
 function dirOf(k){const c=INFO[k].centroid; const v=new THREE.Vector3(c[0],c[1]*0.4,c[2]); if(v.length()<1) v.set(0,0,-1); return v.normalize();}
@@ -192,6 +203,7 @@ const ray=new THREE.Raycaster(), ptr=new THREE.Vector2(); let down=null;
 canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
 canvas.addEventListener('pointerup',e=>{ if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6) return;
   const r=canvas.getBoundingClientRect(); ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1); ray.setFromCamera(ptr,cam);
+  if(mode==='traje'){ suitPick(); return; }
   if(mode==='brazo'){ armPick(); return; }
   const objs=Object.values(meshes).filter(o=>o.visible); const hits=ray.intersectObjects(objs,false);
   const small=hits.find(h=>!['cupula','marco','mascara'].includes(h.object.userData.key)); const h=small||hits[0]; if(h) select(h.object.userData.key);});
@@ -248,7 +260,7 @@ const PA={
  'R-BICEPS':{n:'Bíceps',f:'biceps_1.stl',g:'Resto del brazo (se imprime tal cual)',w:'Carpeta 2.',p:'—',x:'Sin cambios. La batería ya no va aquí: va en el guantelete, así el brazo funciona solo.'},
  'R-CODO':{n:'Codo',f:'codo_1.stl',g:'Resto del brazo (se imprime tal cual)',w:'Carpeta 2.',p:'—',x:'Deja los cables con una curva floja al pasar por aquí.'},
  'R-GUANTE':{n:'Guantelete',f:'guantelete_1.stl',g:'Resto del brazo (se imprime tal cual)',w:'Carpeta 2.',p:'—',x:'Por dentro lleva la CUNA-C con la batería. Va siempre junto al antebrazo: los dos forman el brazo independiente.'},
- 'R-CUNAC':{n:'Cuna C (batería y cargador)',f:'CUNA-C.stl',g:'Batería (dentro del guantelete)',w:'Por dentro del guantelete, en la cara de arriba (el dorso de la muñeca), con el USB-C hacia la mano.',p:'Epoxi. La espalda es curva y ya tiene la forma de la pared.',x:'Lleva la batería 603450 y el cargador IP5306. Por dentro del guantelete hay sitio de sobra: queda hueco para que pase la mano.'},
+ 'R-CUNAC':{n:'Cuna C (batería y cargador)',f:'CUNA-C.stl',g:'Batería (dentro del guantelete)',w:'Por dentro del guantelete, en la cara de arriba (el dorso de la muñeca), con el USB-C hacia la mano.',p:'Epoxi. La espalda es curva y ya tiene la forma de la pared.',x:'ESPERA: no la imprimas. Está hecha para la batería 603450 (6 mm) y la 103450 mide 10 mm; hay que rehacerla. Lleva la batería y el cargador. Por dentro del guantelete hay sitio de sobra: queda hueco para que pase la mano.'},
  'R-BATERIA':{n:'Batería 603450 + cargador IP5306',f:'Comprados',g:'Batería (dentro del guantelete)',w:'En la CUNA-C.',p:'Velcro o cinta de doble cara.',x:'1000 mAh: unas 4–5 h de uso. Se carga por el USB-C del cargador. 3 cables (5V, GND y batería) suben al antebrazo con un conector JST.'},
  'R-INTERRUPTOR':{n:'Interruptor de palanca',f:'Comprado (6 mm, de panel)',g:'Batería (dentro del guantelete)',w:'En un agujero de 6 mm en la parte de abajo del guantelete, cerca del borde de la mano.',p:'Con su tuerca.',x:'Corta la batería del todo: para guardarlo en la mochila.'},
  'R-MANO':{n:'Mano, dorso y aro del repulsor',f:'mano_1 · mano_dorso_1 · repulsor_aro_1',g:'Resto del brazo (se imprime tal cual)',w:'Carpeta 2.',p:'—',x:'Si pones el escáner (MLX90614), haz un agujero de 10 mm en la palma, al lado del aro.'}
@@ -345,13 +357,106 @@ document.getElementById('bLado').onclick=()=>armView('side');
 document.getElementById('bTres').onclick=()=>armView('tq');
 const exB=document.getElementById('explodeB'); exB.onclick=()=>{aExpl=!aExpl; exB.setAttribute('aria-pressed',aExpl); armLayout();};
 const haB=document.getElementById('hideAnte'); haB.onclick=()=>{aHideAnte=!aHideAnte; haB.setAttribute('aria-pressed',aHideAnte); armLayout();};
-const INTRO={casco:document.getElementById('intro').textContent,brazo:'Pulsa “Ver cómo funciona”: la compuerta del antebrazo sube sobre 4 bielas, se enciende la pantalla de sistemas, pasa a modo combate y se vuelve a cerrar. Toca una pieza para ver dónde va.'};
+// ===================== TRAJE COMPLETO =====================
+// z: zona de la figura · s: ya | luego | espera · ids: archivos
+const T=[
+ ['1 · Pruebas de talla: empieza por aquí',[
+  {n:'Antebrazo izquierdo',ids:['ANTEBRAZO-I'],o:'brazos_final_v3 › 3_brazo_izquierdo',z:'ante-i',s:'ya',w:'Entre el codo y la muñeca izquierda.',x:'Es la prueba de talla de los dos brazos. Sustituye a antebrazo_2, que ya no se imprime. Encima de su antebrazo tienen que quedar unos 24 mm junto al codo y 14 mm junto a la muñeca: es el sitio que necesita el mecanismo en el derecho.'},
+  {n:'Muslo, uno',ids:['muslo_1'],o:'armadura v2 › piernas',z:'muslo',s:'ya',w:'Entre la cadera y la rodilla.',x:'Pruébalo junto con la espinilla: tiene que poder doblar la rodilla y sentarse.'},
+  {n:'Espinilla, una',ids:['espinilla_1'],o:'armadura v2 › piernas',z:'espinilla',s:'ya',w:'Entre la rodilla y el tobillo.',x:'Si no le pasa el pie, se abre por detrás y se cierra con velcro.'},
+  {n:'Bota, una',ids:['bota_puntera_1','bota_empeine_1','bota_talon_1'],o:'armadura v2 › piernas',z:'bota',s:'ya',w:'Sobre la zapatilla: puntera, empeine y talón.',x:'Pruébala encima del calzado que llevará ese día. Si queda justa, es más cómodo hacer las botas con goma EVA.'},
+  {n:'Pecho',ids:['pecho_1'],o:'armadura v2 › torso',z:'pecho',s:'ya',w:'Delante, con el hueco del reactor en el centro.',x:'Es grande y viene cortado en trozos (_a, _b…): imprímelos todos y pégalos. El aro de luz y la electrónica irán pegados por dentro, así que puedes imprimirlo ya.'}]],
+ ['2 · Cuando el pecho le valga: torso',[
+  {n:'Espalda',ids:['espalda_1'],o:'armadura v2 › torso',z:'espalda',s:'luego',w:'Detrás, desde los hombros hasta la cintura.',x:'Viene cortada en trozos. Se une al pecho con goma en los hombros y una hebilla en cada costado.'},
+  {n:'Placas de la espalda',ids:['espalda_placa_1','espalda_placa_2','espalda_placa_3','espalda_placa_4','espalda_placa_5'],o:'armadura v2 › torso',z:'espalda',s:'luego',w:'Encima de la espalda.',x:'Van pegadas a la espalda. Deja la central sin pegar si luego quieres poner las aletas.'},
+  {n:'Dorsales',ids:['dorsal_1','dorsal_2'],o:'armadura v2 › torso',z:'espalda',s:'luego',w:'A los dos lados de la espalda.',x:''},
+  {n:'Costados de la espalda',ids:['costado_espalda_1','costado_espalda_2'],o:'armadura v2 › torso',z:'espalda',s:'luego',w:'Entre la espalda y los costados.',x:''},
+  {n:'Costados',ids:['costado_1','costado_2','costado_3','costado_4'],o:'armadura v2 › torso',z:'costado',s:'luego',w:'Debajo de los brazos, dos por lado.',x:'Deja sitio para las hebillas de clic.'},
+  {n:'Picos del costado',ids:['costado_pico_1','costado_pico_2'],o:'armadura v2 › torso',z:'costado',s:'luego',w:'Rematan los costados, uno por lado.',x:''},
+  {n:'Laterales',ids:['lateral_1','lateral_2','lateral_3','lateral_4'],o:'armadura v2 › torso',z:'costado',s:'luego',w:'A los lados del torso, dos por lado.',x:''},
+  {n:'Bandas del abdomen',ids:['abdomen_banda_1','abdomen_banda_2','abdomen_banda_3','abdomen_banda_4','abdomen_banda_5','abdomen_banda_6'],o:'armadura v2 › torso',z:'abdomen',s:'luego',w:'Entre el pecho y el cinturón.',x:'No las pegues entre ellas: van sobre goma elástica para que pueda agacharse.'},
+  {n:'Cintura',ids:['cintura_1'],o:'armadura v2 › torso',z:'cintura',s:'luego',w:'Alrededor de la cadera.',x:'De ella cuelgan los muslos con una hebilla por lado.'},
+  {n:'Centro del cinturón',ids:['cinturon_centro_1'],o:'armadura v2 › torso',z:'cintura',s:'luego',w:'Delante, en el centro de la cintura.',x:''},
+  {n:'Discos de la cadera',ids:['disco_cadera_1','disco_cadera_2'],o:'armadura v2',z:'cintura',s:'luego',w:'Uno a cada lado de la cadera.',x:''},
+  {n:'Cadera trasera',ids:['cadera_trasera_1','cadera_trasera_2'],o:'armadura v2',z:'cintura',s:'luego',w:'Detrás, debajo de la cintura.',x:'Comprueba que pueda sentarse con ellas puestas.'},
+  {n:'Cuello',ids:['cuello_1'],o:'armadura v2 › torso',z:'cuello',s:'luego',w:'Alrededor del cuello, sobre el pecho y la espalda.',x:'Pruébalo con el casco puesto: no debe impedir que la concha se abra por abajo.'},
+  {n:'Hombreras',ids:['hombro_1','hombro_2'],o:'armadura v2 › torso',z:'hombro',s:'luego',w:'Encima de cada hombro.',x:'Con goma, para que pueda levantar los brazos.'},
+  {n:'Detalles pequeños',ids:['detalle_1','detalle_2','detalle_3','detalle_4','detalle_5','detalle_6'],o:'armadura v2',z:'pecho',s:'luego',w:'Adornos sueltos. No tengo su sitio exacto.',x:'Déjalos para el final. Cuando tenga el modelo original te digo dónde va cada uno.'}]],
+ ['3 · Cuando la talla le valga: brazos',[
+  {n:'Brazo izquierdo',ids:['hombro_superior_2','biceps_2','codo_2','guantelete_2','mano_2','mano_dorso_2'],o:'brazos_final_v3 › 3_brazo_izquierdo',z:'brazo-i',s:'luego',w:'Del hombro a la mano izquierda.',x:'Entre pieza y pieza, goma elástica con la TRABILLA-25.'},
+  {n:'Brazo derecho',ids:['hombro_superior_1','biceps_1','codo_1','guantelete_1','mano_1','mano_dorso_1'],o:'brazos_final_v3 › 2_brazo_derecho',z:'brazo-d',s:'luego',w:'Del hombro a la mano derecha.',x:'El guantelete lleva por dentro la batería.'},
+  {n:'Antebrazo derecho y compuerta',ids:['ANTEBRAZO-D','COMPUERTA'],o:'brazos_final_v3 › 1_piezas_nuevas',z:'ante-d',s:'luego',w:'Entre el codo y la muñeca derecha.',x:'Solo cuando el izquierdo le valga. Sustituye a antebrazo_1. Mira el montaje en la pestaña Brazo derecho.'},
+  {n:'Bielas de la compuerta',ids:['BIELA-SERVO','BIELA-TRASERA','BIELA-DELANTERA ×2'],o:'brazos_final_v3 › 1_piezas_nuevas',z:'ante-d',s:'luego',w:'Debajo de la compuerta.',x:'En PETG, planas, relleno del 100 % y capa de 0,12 mm. La delantera se imprime dos veces.'},
+  {n:'Cunas de las placas',ids:['CUNA-A','CUNA-B'],o:'brazos_final_v3 › 1_piezas_nuevas',z:'ante-d',s:'luego',w:'Por dentro del antebrazo derecho, una en cada pared.',x:''}]],
+ ['4 · Cuando la talla le valga: piernas',[
+  {n:'El otro muslo, espinilla y bota',ids:['muslo_2','espinilla_2','bota_puntera_2','bota_empeine_2','bota_talon_2'],o:'armadura v2 › piernas',z:'pierna2',s:'luego',w:'La otra pierna.',x:'No lo imprimas hasta probar los primeros.'},
+  {n:'Rodillas',ids:['rodillera_1','rodillera_2','rodilla_frontal_1','rodilla_frontal_2','rodilla_superior_1','rodilla_superior_2','rodilla_lateral_1','rodilla_lateral_2','rodilla_trasera_1','rodilla_trasera_2'],o:'armadura v2 › piernas',z:'rodilla',s:'luego',w:'Delante, a los lados y detrás de cada rodilla.',x:'La trasera puede molestarle al doblar. Prueba primero sin ella.'},
+  {n:'Gemelos y tobillos',ids:['gemelo_lateral_1','gemelo_lateral_2','tobillo_lateral_1','tobillo_lateral_2','tobillo_disco_1','tobillo_disco_2'],o:'armadura v2 › piernas',z:'espinilla',s:'luego',w:'A los lados de la espinilla y del tobillo.',x:'Van pegados a la espinilla.'}]],
+ ['Casco: puedes imprimir ya',[
+  {n:'Partes grandes y diadema',ids:['casco_a','casco_b','mascara','NU'],o:'casco_final',z:'casco',s:'ya',w:'El casco entero.',x:'Ya las tienes impresas. La máscara podría cambiar según la prueba de los ojos.',pre:true},
+  {n:'Bisagra de la concha',ids:['BC','BN'],o:'casco_final › 1_mecanismo_concha',z:'casco',s:'ya',w:'Por dentro, arriba de la cabeza.',x:'Mejor en PETG, 4 paredes y relleno del 100 %.'},
+  {n:'Guías e imanes',ids:['G3','G4','M3T','M3D','M4T','M4D'],o:'casco_final › 1_mecanismo_concha',z:'casco',s:'ya',w:'Por dentro, a los lados y abajo.',x:'Mira el sitio exacto en la pestaña Casco.'},
+  {n:'Sensor, cunas y botones',ids:['SEN-T','SEN-D','C-ESP','C-DFP','C-BAT','TAPA-BAT','C-ALTAV','BOT'],o:'casco_final › 4_sensor_y_electronica',z:'casco',s:'ya',w:'Por dentro de la cúpula. SEN-D va delante.',x:''}]],
+ ['Sujeción',[
+  {n:'Anclas para la cinta',ids:['ANCLA-25 ×30'],o:'brazos_final_v3 › 4_anclajes',z:null,s:'ya',w:'Por dentro de cada pieza de la armadura.',x:'En PETG, relleno del 100 %, planas y sin soportes. Caben unas 15 por placa.'},
+  {n:'Trabillas',ids:['TRABILLA-25 ×10'],o:'brazos_final_v3 › 4_anclajes',z:null,s:'ya',w:'En las gomas que unen brazos y piernas.',x:'En PETG, relleno del 100 %.'}]],
+ ['Espera: no las imprimas todavía',[
+  {n:'Mecanismo de la máscara',ids:['BM-I','BM-D','BF-I','BF-D','SOP-I','SOP-D','MAN-I','MAN-D','BIE-I','BIE-D'],o:'casco_final › 2_mecanismo_mascara',z:'casco',s:'espera',w:'Debajo de los cuernos de la máscara y delante de la frente.',x:'Falta la prueba de los ojos con Claudia: si hay que cambiar la máscara, pueden cambiar.'},
+  {n:'Marcos de los ojos',ids:['OJO-I','OJO-D'],o:'casco_final › 3_ojos',z:'casco',s:'espera',w:'Por dentro de la máscara.',x:'Dependen de la prueba de los ojos y de la medida de tus LED.'},
+  {n:'Cuna del cargador del casco',ids:['C-CARGA'],o:'casco_final › 4_sensor_y_electronica',z:'casco',s:'espera',w:'En la cúpula, abajo a la derecha.',x:'Falta la medida del módulo de carga.'},
+  {n:'Batería del brazo',ids:['CUNA-C'],o:'brazos_final_v3 › 1_piezas_nuevas',z:'brazo-d',s:'espera',w:'Por dentro del guantelete derecho.',x:'Está hecha para una batería de 6 mm y la 103450 mide 10 mm. Hay que rehacerla.'},
+  {n:'Bandeja y marco de la pantalla',ids:['BANDEJA','MARCO-PANTALLA'],o:'brazos_final_v3 › 1_piezas_nuevas',z:'ante-d',s:'espera',w:'Dentro del antebrazo derecho.',x:'Mide antes la pantalla: están hechos para un módulo de unos 31 × 38 mm.'},
+  {n:'Aros de las palmas',ids:['repulsor_aro_1','repulsor_aro_2'],o:'brazos_final_v3',z:'mano',s:'espera',w:'En la palma de cada mano.',x:'Su hueco es de unos 36 mm. Mide tus anillos antes: probablemente encaje el de 8 LED.'}]]
+];
+const ST={ya:['Imprime ya','#1d7a46'],luego:['Después de la prueba','#8a5a00'],espera:['Espera','#b3262d']};
+const TI=[]; T.forEach(([g,a])=>a.forEach(d=>{d.g=g;d.i=TI.length;TI.push(d);}));
+const TOT=TI.reduce((a,d)=>a+d.ids.length,0);
+const DK='armadura-impresas-v1'; let done=new Set();
+try{const r=JSON.parse(localStorage.getItem(DK)); done=new Set(Array.isArray(r)?r:TI.filter(d=>d.pre).flatMap(d=>d.ids));}catch(e){done=new Set(TI.filter(d=>d.pre).flatMap(d=>d.ids));}
+function saveDone(){try{localStorage.setItem(DK,JSON.stringify([...done]));}catch(e){}}
+// figura orientativa de 1,25 m, en mm
+const suit=new THREE.Group(); suit.visible=false; scene.add(suit); const fig=new THREE.Group(); fig.position.y=-625; suit.add(fig);
+const Z={}; 
+function put(z,geo,x,y,zz,par,sc){const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:'#aeb6c2',roughness:.6,metalness:.1})); m.position.set(x,y,zz); if(sc) m.scale.set(...sc); m.userData.z=z; (par||fig).add(m); (Z[z]=Z[z]||[]).push(m); return m;}
+const cy=(a,b,h)=>new THREE.CylinderGeometry(a,b,h,28), sp=r=>new THREE.SphereGeometry(r,28,20);
+const half=(a,b,h,t0)=>new THREE.CylinderGeometry(a,b,h,28,1,false,t0,Math.PI);
+put('pecho',half(150,128,165,-Math.PI/2),0,905,2,null,[1,1,.66]); put('espalda',half(150,128,165,Math.PI/2),0,905,-2,null,[1,1,.66]);
+const core=put('pecho',cy(37,37,14),0,925,100); core.rotation.x=Math.PI/2; core.userData.core=true;
+put('cuello',cy(58,74,36),0,1006,0); put('abdomen',cy(120,112,92),0,770,0,null,[1,1,.66]); put('cintura',cy(114,128,66),0,686,0,null,[1,1,.72]);
+for(const s of [-1,1]){ const L=s>0?'i':'d'; put('costado',new THREE.BoxGeometry(16,120,84),s*142,880,0).rotation.z=s*-.13; put('hombro',sp(58),s*182,966,0,null,[1,.72,1]);
+ const A=new THREE.Group(); A.position.set(s*196,955,0); A.rotation.z=s*.13; fig.add(A);
+ put('brazo-'+L,cy(43,38,120),0,-105,0,A); put('brazo-'+L,sp(42),0,-205,0,A); put('ante-'+L,cy(38,42,118),0,-288,0,A); put('brazo-'+L,cy(43,34,74),0,-392,0,A); put('mano',sp(34),0,-466,0,A,[.62,1.25,1]);
+ const l=s>0?'2':''; const lx=s*70; const leg=(z,g,y,zz,sc)=>put(l?'pierna2':z,g,lx,y,zz||0,null,sc);
+ leg('muslo',cy(66,52,176),548); put('rodilla',sp(54),lx,425,4,null,[1,.95,1]); leg('espinilla',cy(50,38,236),262); leg('bota',sp(62),62,26,[.72,.78,1.6]); }
+Z['espinilla']=Z['espinilla']||[];
+let tSel=null, tFil='ya', tHead=null;
+function headBuild(){ if(tHead||!meshes.cupula||!meshes.marco||!meshes.mascara) return; tHead=new THREE.Group(); tHead.position.set(0,1142,0); fig.add(tHead);
+ for(const k of ['cupula','marco','mascara']){const m=new THREE.Mesh(meshes[k].geometry,new THREE.MeshStandardMaterial({color:'#aeb6c2',roughness:.6,side:THREE.DoubleSide})); m.userData.z='casco'; tHead.add(m); (Z.casco=Z.casco||[]).push(m);} }
+function zoneState(z){const a=TI.filter(d=>d.z===z).flatMap(d=>d.ids); if(!a.length) return 0; const n=a.filter(i=>done.has(i)).length; return n===a.length?2:n?1:0;}
+function paint(){headBuild(); const zs=tSel===null?null:TI[tSel].z; for(const z in Z){const st=zoneState(z); for(const m of Z[z]){ m.material.color.set(z===zs?'#d2333b':st===2?'#3f9d6a':st===1?'#a9cdb8':'#aeb6c2'); if(m.userData.core){m.material.color.set('#e9f6ff'); m.material.emissive.set('#6cc6ff'); m.material.emissiveIntensity=.7;} } }}
+function prog(){const n=TI.reduce((a,d)=>a+d.ids.filter(i=>done.has(i)).length,0); return n;}
+function tDetail(){const E=document.getElementById('detail'); const d=TI[tSel]; if(!d) return;
+ E.innerHTML=`<h2>${d.n}</h2><span class="tag" style="border-color:currentColor;color:${ST[d.s][1]}">${ST[d.s][0]}</span>
+ <dl><div><dt>Archivos</dt><dd class="files">${d.ids.map(i=>`<button type="button" class="fbtn" data-f="${i}" aria-pressed="${done.has(i)}">${i}</button>`).join('')}</dd></div><div><dt>Dónde está</dt><dd>${d.o}</dd></div><div><dt>Dónde va</dt><dd>${d.w}</dd></div>${d.x?`<div><dt>Ojo</dt><dd>${d.x}</dd></div>`:''}</dl><p class="note" style="margin-top:8px">Toca un archivo para marcarlo como impreso.</p>`;
+ E.querySelectorAll('.fbtn').forEach(b=>b.onclick=()=>{const f=b.dataset.f; done.has(f)?done.delete(f):done.add(f); saveDone(); tDetail(); tList(); paint();});}
+function tSelect(i,scroll){tSel=i; tDetail(); document.querySelectorAll('#list .row').forEach(r=>r.setAttribute('aria-current',+r.dataset.i===i?'true':'false')); paint(); const d=TI[i]; if(d.z==='espalda') suitView(true); else if(d.z) suitView(false); if(scroll){const r=document.querySelector('#list .row[aria-current="true"]'); if(r) r.scrollIntoView({block:'nearest'});}}
+function tList(){const L=document.getElementById('list'), n=prog(); let g=null;
+ let h=`<div class="prog"><b>${n} de ${TOT}</b> archivos impresos<div class="bar"><i style="width:${n/TOT*100}%"></i></div></div><div class="fil" role="group" aria-label="Filtro">${[['ya','Imprime ya'],['luego','Después'],['espera','Espera'],['todo','Todo']].map(([k,t])=>`<button type="button" class="chip" data-k="${k}" aria-pressed="${tFil===k}">${t}</button>`).join('')}</div>`;
+ for(const d of TI){ if(tFil!=='todo'&&d.s!==tFil) continue; if(d.g!==g){g=d.g; h+=`<div class="grp">${g}</div>`;} const k=d.ids.filter(i=>done.has(i)).length;
+  h+=`<button class="row" type="button" data-i="${d.i}" aria-current="${tSel===d.i}"><span class="ck ${k===d.ids.length?'full':''}">${k===d.ids.length?'✓':''}</span><span style="flex:1">${d.n}</span><span class="cnt">${k}/${d.ids.length}</span></button>`;}
+ h+='<p class="note" style="padding:8px">“armadura v2” es armadura_ironman_nina_v2.zip. Las piezas grandes vienen en trozos (_a, _b…): marca la pieza cuando tengas todos. Las marcas se guardan solo en este navegador.</p>';
+ L.innerHTML=h; L.querySelectorAll('.row').forEach(b=>b.onclick=()=>tSelect(+b.dataset.i)); L.querySelectorAll('.fil .chip').forEach(b=>b.onclick=()=>{tFil=b.dataset.k; const f=TI.find(d=>tFil==='todo'||d.s===tFil); tList(); if(f) tSelect(f.i);});}
+function suitView(back){cam.position.set(back?-700:700,160,back?-2250:2250); controls.target.set(0,0,0); controls.update();}
+function suitPick(){const h=ray.intersectObjects(Object.values(Z).flat(),false)[0]; if(!h) return; const z=h.object.userData.z; const c=TI.filter(d=>d.z===z); if(!c.length) return; const at=c.findIndex(d=>d.i===tSel); const d=c[(at+1)%c.length]; if(tFil!=='todo'&&d.s!==tFil){tFil='todo'; tList();} tSelect(d.i,true);}
+document.getElementById('tDel').onclick=()=>suitView(false); document.getElementById('tDet').onclick=()=>suitView(true);
+const INTRO={traje:'Todas las piezas del traje y el orden para imprimirlas. Toca una pieza, o una zona de la figura, para ver dónde va. La figura es orientativa: verde es impreso y rojo lo que estás mirando.',casco:document.getElementById('intro').textContent,brazo:'Pulsa “Ver cómo funciona”: la compuerta del antebrazo sube sobre 4 bielas, se enciende la pantalla de sistemas, pasa a modo combate y se vuelve a cerrar. Toca una pieza para ver dónde va.'};
 function setMode(m){ if(m===mode) return; mode=m; stopAnim(); aStop();
-  helmet.visible=m==='casco'; arm.visible=m==='brazo';
+  helmet.visible=m==='casco'; arm.visible=m==='brazo'; suit.visible=m==='traje'; document.body.classList.toggle('traje',m==='traje'); document.getElementById('hudT').hidden=m!=='traje'; document.getElementById('mTraje').setAttribute('aria-pressed',m==='traje');
   document.getElementById('hudC').hidden=m!=='casco'; document.getElementById('hudB').hidden=m!=='brazo';
   document.getElementById('mCasco').setAttribute('aria-pressed',m==='casco'); document.getElementById('mBrazo').setAttribute('aria-pressed',m==='brazo');
   document.getElementById('intro').textContent=INTRO[m];
-  if(m==='brazo'){ armBuildList(); armSelect('PANEL'); armView('tq'); } else { buildList(); select('BM-I'); view('side'); } }
+  if(m==='traje'){ tList(); tSelect(tSel===null?0:tSel); suitView(false); } else if(m==='brazo'){ armBuildList(); armSelect('PANEL'); armView('tq'); } else { buildList(); select('BM-I'); view('side'); } }
+document.getElementById('mTraje').onclick=()=>setMode('traje');
 document.getElementById('mCasco').onclick=()=>setMode('casco');
 document.getElementById('mBrazo').onclick=()=>setMode('brazo');
 
